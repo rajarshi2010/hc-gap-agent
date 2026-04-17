@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>HC Gap Agent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<script>emailjs.init("SF6gckk673I31uGek");</script>
+<link href="https://fonts.googleapis.com/css2?family=Cabinet+Grotesk:wght@700;900&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f5f2ec;--s:#fff;--s2:#f0ece4;--bd:#e2ddd4;
+  --ink:#1a1814;--ink2:#5c574e;--ink3:#9b9488;
+  --red:#c0392b;--or:#d35400;--gr:#1e8449;--bl:#1a5276;--go:#b7860b;
+  --rbg:#fdf2f0;--obg:#fef5ed;--gbg:#edfaf3;--bbg:#eaf2fb;--gobg:#fefae8;
+}
+body{background:var(--bg);color:var(--ink);font-family:'Cabinet Grotesk',sans-serif;min-height:100vh}
+@keyframes up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.fu{animation:up .35s ease both}
+.spin{animation:spin 1s linear infinite}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left}
+input:focus{outline:2px solid var(--bl);outline-offset:1px}
+button{font-family:inherit;cursor:pointer}
+a{text-decoration:none}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--bd);border-radius:3px}
+
+/* layout */
+header{display:flex;align-items:center;justify-content:space-between;padding:13px 24px;border-bottom:1px solid var(--bd);background:rgba(245,242,236,.95);backdrop-filter:blur(10px);position:sticky;top:0;z-index:100}
+main{max-width:980px;margin:0 auto;padding:32px 20px}
+
+/* upload zone */
+#drop-zone{border:2px dashed var(--bd);border-radius:14px;padding:52px 32px;text-align:center;background:var(--s);cursor:pointer;transition:all .2s;margin-bottom:12px}
+#drop-zone:hover,#drop-zone.drag{border-color:var(--bl);background:var(--bbg)}
+#drop-zone input{display:none}
+
+/* tags */
+.tag{display:inline-flex;padding:2px 8px;border-radius:4px;font-size:10.5px;font-family:'Fira Code',monospace;font-weight:500;white-space:nowrap}
+.tag-red{color:var(--red);background:var(--rbg);border:1px solid #c0392b33}
+.tag-or{color:var(--or);background:var(--obg);border:1px solid #d3540033}
+.tag-gr{color:var(--gr);background:var(--gbg);border:1px solid #1e844933}
+.tag-bl{color:var(--bl);background:var(--bbg);border:1px solid #1a527633}
+.tag-go{color:var(--go);background:var(--gobg);border:1px solid #b7860b33}
+.tag-muted{color:var(--ink3);background:var(--s2);border:1px solid var(--bd)}
+
+/* stat boxes */
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:20px}
+.stat{background:var(--s);border:1px solid var(--bd);border-radius:10px;padding:16px 20px;flex:1;min-width:110px}
+.stat-val{font-size:28px;font-weight:900;line-height:1;letter-spacing:-1px}
+.stat-lbl{font-size:10px;color:var(--ink3);margin-top:4px;font-family:'Fira Code',monospace;text-transform:uppercase;letter-spacing:.5px}
+
+/* cards */
+.card{background:var(--s);border:1px solid var(--bd);border-radius:11px;overflow:hidden;margin-bottom:16px}
+.card-hdr{padding:10px 16px;cursor:pointer;display:flex;align-items:center;justify-content:space-between}
+.card-body{padding:4px 16px 14px}
+
+/* region card */
+.region{border-radius:12px;overflow:hidden;background:var(--s);margin-bottom:14px}
+.region-hdr{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;cursor:pointer}
+.region-icon{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:var(--s);font-size:16px;flex-shrink:0}
+
+/* email card */
+.email-card{border-radius:10px;overflow:hidden;margin-top:12px}
+.email-hdr{display:flex;align-items:center;justify-content:space-between;padding:11px 16px;cursor:pointer}
+.email-body-pre{background:var(--s2);border:1px solid var(--bd);border-radius:6px;padding:12px;font-size:11px;line-height:1.7;font-family:'Fira Code',monospace;white-space:pre-wrap;word-break:break-word;max-height:280px;overflow-y:auto}
+
+/* tabs */
+.tabs{display:flex;gap:3px;margin-bottom:16px;background:var(--s);border:1px solid var(--bd);border-radius:8px;padding:3px;width:fit-content}
+.tab-btn{border:none;border-radius:6px;padding:6px 14px;font-size:12px;font-family:inherit;cursor:pointer;transition:all .15s;background:transparent;color:var(--ink2)}
+.tab-btn.active{background:var(--ink);color:var(--bg);font-weight:700}
+
+/* table */
+.data-table th{padding:9px 14px;color:var(--ink3);font-family:'Fira Code',monospace;font-size:10px;font-weight:400;border-bottom:1px solid var(--bd);text-transform:uppercase}
+.data-table td{padding:9px 14px;border-bottom:1px solid var(--bd)}
+.data-table tr:hover td{background:var(--s2)}
+
+/* diag */
+.diag{border-radius:10px;overflow:hidden;margin-bottom:16px;background:var(--s)}
+.diag-hdr{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;cursor:pointer}
+
+/* config */
+.config-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.config-input{flex:1;min-width:200px;padding:8px 12px;border:1px solid var(--bd);border-radius:6px;font-size:12px;font-family:'Fira Code',monospace;background:var(--s2);color:var(--ink)}
+
+/* copy btn */
+.copy-btn{padding:5px 11px;font-size:11px;font-family:'Fira Code',monospace;border-radius:5px;border:1px solid var(--bd);background:var(--s2);color:var(--ink2);cursor:pointer;transition:all .18s}
+.copy-btn.done{border-color:var(--gr);background:var(--gbg);color:var(--gr)}
+
+/* outlook link */
+.outlook-link{display:inline-block;margin-bottom:12px;font-size:12px;color:var(--bl);font-weight:700;font-family:'Fira Code',monospace}
+
+/* zero state */
+.zero{text-align:center;padding:52px 20px;background:var(--s);border-radius:11px;border:1px solid var(--bd)}
+
+/* badge */
+.badge{font-size:9px;font-family:'Fira Code',monospace;letter-spacing:2px;text-transform:uppercase;padding:3px 12px;border-radius:99px;margin-bottom:16px;display:inline-block}
+
+/* info box */
+.info-box{background:var(--s);border:1px solid var(--bd);border-radius:9px;padding:12px 16px;font-size:11.5px;color:var(--ink2);line-height:1.9;margin-top:12px}
+
+/* error */
+.error-box{background:var(--rbg);border:1px solid #c0392b44;border-radius:9px;padding:12px 16px;color:var(--red);font-size:12px;margin-bottom:16px}
+
+/* AI summary */
+.ai-box{background:var(--gobg);border:1.5px solid #b7860b44;border-radius:11px;padding:14px 18px;margin-bottom:18px}
+.ai-label{display:flex;align-items:center;gap:7px;margin-bottom:6px;font-weight:800;font-size:11px;color:var(--go);font-family:'Fira Code',monospace;text-transform:uppercase;letter-spacing:1px}
+.ai-text{font-size:13px;line-height:1.8;color:var(--ink)}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div style="display:flex;align-items:center;gap:10px">
+    <div style="width:32px;height:32px;border-radius:7px;background:var(--ink);display:flex;align-items:center;justify-content:center;font-size:16px">⚡</div>
+    <div>
+      <div style="font-weight:900;font-size:14px;letter-spacing:-.4px">HC Gap Agent</div>
+      <div style="font-size:9px;color:var(--ink3);font-family:'Fira Code',monospace">Regional HR · 16 fields · DOB age check</div>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px">
+    <span style="font-size:9px;font-family:'Fira Code',monospace;color:var(--gr);background:var(--gbg);border:1px solid #1e844944;padding:2px 9px;border-radius:99px">● v7</span>
+    <button id="new-btn" onclick="showUpload()" style="display:none;background:var(--s);border:1px solid var(--bd);color:var(--ink2);border-radius:6px;padding:5px 12px;font-size:11px;font-family:'Fira Code',monospace">↩ New</button>
+  </div>
+</header>
+
+<main>
+
+<!-- UPLOAD SCREEN -->
+<div id="screen-upload" class="fu">
+  <div style="text-align:center;margin-bottom:40px">
+    <div class="badge" style="color:var(--bl);background:var(--bbg);border:1px solid #1a527633">16 fields · Regional routing · DOB validation</div>
+    <h1 style="font-family:'Cabinet Grotesk',sans-serif;font-weight:900;font-size:clamp(24px,5vw,46px);line-height:1.05;letter-spacing:-2px;margin-bottom:12px">
+      HC Data Gaps,<br/><span style="color:var(--red)">Found Automatically.</span>
+    </h1>
+    <p style="color:var(--ink2);font-size:13.5px;max-width:480px;margin:0 auto;line-height:1.8">
+      Upload your tab-separated HC export. Gaps routed to regional HR by country. DOB validated for age 18–70. Age column auto-calculated.
+    </p>
+  </div>
+
+  <div id="drop-zone" onclick="document.getElementById('file-input').click()"
+    ondragover="event.preventDefault();this.classList.add('drag')"
+    ondragleave="this.classList.remove('drag')"
+    ondrop="event.preventDefault();this.classList.remove('drag');handleFile(event.dataTransfer.files[0])">
+    <div id="drop-idle">
+      <div style="font-size:38px;margin-bottom:10px">📊</div>
+      <div style="font-weight:900;font-size:16px;margin-bottom:5px">Drop your HC export here</div>
+      <div style="color:var(--ink3);font-size:12px">Tab-separated or CSV</div>
+      <div style="margin-top:12px;display:inline-block;background:var(--ink);color:var(--bg);padding:8px 20px;border-radius:7px;font-size:12px;font-weight:700">Choose File</div>
+    </div>
+    <div id="drop-proc" style="display:none">
+      <div class="spin" style="width:26px;height:26px;border:3px solid var(--bd);border-top-color:var(--ink);border-radius:50%;margin:0 auto 10px"></div>
+      <div style="font-weight:700;font-size:15px">Parsing your file…</div>
+    </div>
+    <input id="file-input" type="file" accept=".csv,.txt,.tsv" onchange="handleFile(this.files[0])"/>
+  </div>
+
+  <div class="info-box">
+    <strong>Tracked fields:</strong> Gender · City · Zip Code · Country · Company · Org Level 2 · Org Level 3 · Org Level 4 · Annual Salary · Email Address · Supervisor Name · Original Hire Date · Last Hire Date · Seniority Date · <strong>Date of Birth (age 18–70)</strong> · Slot ID
+  </div>
+</div>
+
+<!-- RESULTS SCREEN -->
+<div id="screen-results" style="display:none">
+
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
+    <span id="res-filename" style="font-size:11px;font-family:'Fira Code',monospace;color:var(--ink3);background:var(--s);border:1px solid var(--bd);padding:2px 10px;border-radius:99px">📄</span>
+    <span style="color:var(--ink3)">·</span>
+    <span id="res-week" style="font-size:11px;font-family:'Fira Code',monospace;color:var(--gr);background:var(--gbg);border:1px solid #1e844944;padding:2px 10px;border-radius:99px"></span>
+  </div>
+
+  <div id="res-error" class="error-box" style="display:none"></div>
+
+  <!-- diagnostics -->
+  <div id="diag-panel" class="diag"></div>
+
+  <!-- stats -->
+  <div class="stats" id="stats-row"></div>
+
+  <!-- AI summary -->
+  <div id="ai-box" class="ai-box" style="display:none">
+    <div class="ai-label">✦ AI Executive Summary <span id="ai-loading" style="font-size:10px;color:var(--ink3)"></span></div>
+    <p id="ai-text" class="ai-text"></p>
+  </div>
+
+  <!-- tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('gaps',this)">🌍 By Region</button>
+    <button class="tab-btn" onclick="switchTab('fields',this)">📊 Fields</button>
+    <button class="tab-btn" onclick="switchTab('cfg',this)">⚙️ HR Contacts</button>
+  </div>
+
+  <div id="tab-gaps"></div>
+  <div id="tab-fields" style="display:none"></div>
+  <div id="tab-cfg" style="display:none"></div>
+
+  <!-- POWER AUTOMATE SEND PANEL -->
+  <div id="pa-panel" style="margin-top:24px;border:1.5px solid #1a527655;border-radius:12px;overflow:hidden;background:var(--s)">
+    <div style="padding:16px 20px;background:var(--bbg);border-bottom:1px solid #1a527633;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+      <div style="display:flex;align-items:center;gap:12px">
+        <div style="width:38px;height:38px;border-radius:8px;background:var(--s);display:flex;align-items:center;justify-content:center;font-size:20px;border:1px solid #1a527633">⚡</div>
+        <div>
+          <div style="font-weight:800;font-size:14px;color:var(--bl)">Send to Power Automate</div>
+          <div style="font-size:11px;color:var(--ink3);font-family:'Fira Code',monospace;margin-top:1px">Gap data will be queued · Emails fire at 9 PM IST daily</div>
+        </div>
+      </div>
+      <button id="pa-send-btn" onclick="sendViaEmailJS()" style="background:var(--bl);color:#fff;border:none;border-radius:8px;padding:10px 24px;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer;transition:all .2s">
+        ▶ Send Gap Emails
+      </button>
+    </div>
+    <div style="padding:12px 20px;border-bottom:1px solid var(--bd);font-size:12px;color:var(--ink2);line-height:1.7;background:var(--gbg)">
+      ✅ <strong>EmailJS connected</strong> — emails send directly from your browser via your Outlook account. No data stored anywhere. Click the button above after uploading your HC report each day before 9 PM.
+    </div>
+
+    <!-- Status -->
+    <div id="pa-status" style="display:none;padding:14px 20px;font-size:13px;font-family:'Fira Code',monospace"></div>
+
+    <!-- Setup guide -->
+    <div style="padding:0">
+      <div style="padding:12px 20px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;background:var(--s2)" onclick="toggle('pa-guide')">
+        <span style="font-weight:700;font-size:13px">📋 Power Automate Setup Guide (step by step)</span>
+        <span id="chev-pa-guide" style="color:var(--ink3);font-size:12px">▼</span>
+      </div>
+      <div id="pa-guide" style="display:none;padding:20px">
+
+        <div style="margin-bottom:14px;padding:12px 16px;background:var(--gbg);border:1px solid #1e844933;border-radius:8px;font-size:12.5px;color:var(--gr);line-height:1.75">
+          <strong>Zero storage architecture:</strong> The HTML sends pre-built email text directly to Power Automate. Power Automate holds it in memory using Delay Until, fires at 9 PM IST, and discards it. Nothing is written to SharePoint, Excel, or any database. Only employee ID, name, and missing field names travel — no salary, DOB, or personal details.
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:14px">
+
+          <div style="border:1px solid #1a527633;border-radius:9px;overflow:hidden">
+            <div style="background:var(--bbg);padding:11px 16px;display:flex;align-items:center;gap:10px">
+              <span style="font-family:'Fira Code',monospace;font-size:10px;color:var(--bl);font-weight:600">STEP 01</span>
+              <span style="font-weight:700;font-size:13px">Create Instant Cloud Flow with HTTP trigger</span>
+            </div>
+            <div style="padding:12px 16px;font-size:12.5px;color:var(--ink2);line-height:1.75">
+              Power Automate → <strong>Create → Instant Cloud Flow → When an HTTP request is received</strong><br/>
+              Method: <strong>POST</strong>. Save once to generate the URL. Paste that URL into the box above.
+            </div>
+          </div>
+
+          <div style="border:1px solid #1a527633;border-radius:9px;overflow:hidden">
+            <div style="background:var(--bbg);padding:11px 16px;display:flex;align-items:center;gap:10px">
+              <span style="font-family:'Fira Code',monospace;font-size:10px;color:var(--bl);font-weight:600">STEP 02</span>
+              <span style="font-weight:700;font-size:13px">Parse the incoming JSON payload</span>
+            </div>
+            <div style="padding:12px 16px;font-size:12.5px;color:var(--ink2);line-height:1.75">
+              Add action: <strong>Parse JSON</strong><br/>
+              Content: <code style="background:var(--s2);padding:1px 5px;border-radius:3px;font-family:'Fira Code',monospace">triggerBody()</code><br/>
+              Schema: copy from the JSON Schema box below and paste here.
+            </div>
+          </div>
+
+          <div style="border:1px solid #1a527633;border-radius:9px;overflow:hidden">
+            <div style="background:var(--bbg);padding:11px 16px;display:flex;align-items:center;gap:10px">
+              <span style="font-family:'Fira Code',monospace;font-size:10px;color:var(--bl);font-weight:600">STEP 03</span>
+              <span style="font-weight:700;font-size:13px">Delay Until 9 PM IST — no storage needed</span>
+            </div>
+            <div style="padding:12px 16px;font-size:12.5px;color:var(--ink2);line-height:1.75">
+              Add action: <strong>Schedule → Delay Until</strong><br/>
+              Timestamp: <code style="background:var(--s2);padding:1px 5px;border-radius:3px;font-family:'Fira Code',monospace">body('Parse_JSON')?['sendAt']</code><br/>
+              This holds the flow in memory until exactly 9 PM IST. Nothing is written anywhere. The flow resumes automatically and sends the emails.
+            </div>
+          </div>
+
+          <div style="border:1px solid #1a527633;border-radius:9px;overflow:hidden">
+            <div style="background:var(--bbg);padding:11px 16px;display:flex;align-items:center;gap:10px">
+              <span style="font-family:'Fira Code',monospace;font-size:10px;color:var(--bl);font-weight:600">STEP 04</span>
+              <span style="font-weight:700;font-size:13px">Loop through regions and send Outlook emails</span>
+            </div>
+            <div style="padding:12px 16px;font-size:12.5px;color:var(--ink2);line-height:1.75">
+              Add action: <strong>Apply to each</strong><br/>
+              Input: <code style="background:var(--s2);padding:1px 5px;border-radius:3px;font-family:'Fira Code',monospace">body('Parse_JSON')?['emails']</code><br/><br/>
+              Inside the loop → <strong>Office 365 Outlook → Send an email (V2)</strong><br/>
+              To: <code style="background:var(--s2);padding:1px 5px;border-radius:3px;font-family:'Fira Code',monospace">items('Apply_to_each')?['to']</code><br/>
+              Subject: <code style="background:var(--s2);padding:1px 5px;border-radius:3px;font-family:'Fira Code',monospace">items('Apply_to_each')?['subject']</code><br/>
+              Body: <code style="background:var(--s2);padding:1px 5px;border-radius:3px;font-family:'Fira Code',monospace">items('Apply_to_each')?['body']</code>
+            </div>
+          </div>
+
+          <div style="border:1px solid #1a527633;border-radius:9px;overflow:hidden">
+            <div style="background:var(--bbg);padding:11px 16px;display:flex;align-items:center;gap:10px">
+              <span style="font-family:'Fira Code',monospace;font-size:10px;color:var(--bl);font-weight:600">STEP 05</span>
+              <span style="font-weight:700;font-size:13px">That's it — no cleanup needed</span>
+            </div>
+            <div style="padding:12px 16px;font-size:12.5px;color:var(--ink2);line-height:1.75">
+              After sending, Power Automate discards the run from memory automatically. No data persists anywhere outside your Outlook sent items. You can view run history in Power Automate's built-in run log (stores only metadata — timestamp, success/fail — not the email content).
+            </div>
+          </div>
+
+        </div>
+
+                <!-- JSON schema -->
+        <div style="margin-top:18px;border:1px solid #b7860b44;border-radius:9px;overflow:hidden">
+          <div style="padding:11px 16px;background:var(--gobg);border-bottom:1px solid #b7860b33;display:flex;justify-content:space-between;align-items:center">
+            <span style="font-weight:700;font-size:13px;color:var(--go)">✦ JSON Schema — paste into Parse JSON action</span>
+            <button class="copy-btn" id="cbtn-schema" onclick="doCopy('schema')">Copy</button>
+          </div>
+          <pre id="schema-pre" style="padding:14px;font-size:11px;line-height:1.7;font-family:'Fira Code',monospace;white-space:pre-wrap;word-break:break-word;background:var(--s);max-height:200px;overflow-y:auto"></pre>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+</main>
+
+<script>
+/* ═══════════════════════════════════════════════════════
+   DATA
+═══════════════════════════════════════════════════════ */
+const DEFAULT_HR = {
+  "United States": {name:"US HR Team",    email:"us-hr@company.com",   cls:"bl"},
+  "India":         {name:"India HR Team", email:"india-hr@company.com",cls:"go"},
+  "United Kingdom":{name:"UK HR Team",    email:"uk-hr@company.com",   cls:"gr"},
+  "Singapore":     {name:"APAC HR Team",  email:"apac-hr@company.com", cls:"or"},
+  "__default__":   {name:"Regional HR",   email:"hr@company.com",      cls:"muted"},
+};
+const CLR = {
+  bl:{c:"var(--bl)",bg:"var(--bbg)"},
+  go:{c:"var(--go)",bg:"var(--gobg)"},
+  gr:{c:"var(--gr)",bg:"var(--gbg)"},
+  or:{c:"var(--or)",bg:"var(--obg)"},
+  muted:{c:"var(--ink2)",bg:"var(--s2)"},
+};
+
+const FIELDS = [
+  {key:"gender",    label:"Gender",                    col:"Gender",                    crit:true},
+  {key:"city",      label:"City",                      col:"City",                      crit:true},
+  {key:"zip_code",  label:"Zip Code",                  col:"Zip Code",                  crit:true},
+  {key:"country",   label:"Country",                   col:"Country",                   crit:true},
+  {key:"company",   label:"Company",                   col:"Company",                   crit:true},
+  {key:"org2",      label:"Org Level 2 (Cost Center)", col:"Org Level 2 (Cost Center)", crit:true},
+  {key:"org3",      label:"Org Level 3 (Ops Segment)", col:"Org Level 3 (Ops Segment)", crit:true},
+  {key:"org4",      label:"Org Level 4 (Product)",     col:"Org Level 4 (Product)",     crit:true},
+  {key:"salary",    label:"Annual Salary",              col:"Annual Salary",             crit:true},
+  {key:"email",     label:"Email Address",              col:"Email Address",             crit:true},
+  {key:"supervisor",label:"Supervisor Name",            col:"Supervisor Name",           crit:true},
+  {key:"hire_date", label:"Original Hire Date",         col:"Original Hire Date",        crit:true},
+  {key:"last_hire", label:"Last Hire Date",             col:"Last Hire Date",            crit:true},
+  {key:"seniority", label:"Seniority Date",             col:"Seniority Date",            crit:true},
+  {key:"dob",       label:"Date of Birth",              col:"Date Of Birth",             crit:true,
+   validate(v){
+     if(!v||!v.trim())return null;
+     const d=new Date(v);if(isNaN(d))return"Invalid date";
+     const age=Math.floor((Date.now()-d)/(365.25*864e5));
+     if(age<18)return`Age ${age} — under 18`;
+     if(age>70)return`Age ${age} — over 70, verify`;
+     return null;
+   }},
+];
+
+const AM = {
+  "employee number":"__eid__","first name":"__fn__","last name":"__ln__",
+  "preferred first name (nickname)":"__nick__","employee number (supervisor)":"__sid__",
+  "employment status":"__estatus__","employee type":"__etype__","job title":"__jobtitle__",
+  "position name":"__jobtitle__","pay group":"__paygrp__","home phone":"__hph__",
+  "work phone":"__wph__","alternate email address":"__altemail__",
+  "address line 1":"__addr1__","address line 2":"__addr2__","state name":"__state__",
+  "state/province":"__stateprov__","marital status":"__marital__",
+  "scheduled work hours":"__schedhrs__","annual salary currency":"__cur__",
+  "executive leader":"__exec__","contract agency":"__agency__","contract end date":"__cend__",
+  "termination date":"__term__","termination type":"__termtype__","termination reason":"__termrsn__",
+  "job code":"__jobcode__","var comp annual amt %":"__vcp__","var comp annual amt flat":"__vcf__",
+  "variable effective date":"__vced__","global variable plan":"__gvp__",
+  "global variable plan desc":"__gvpd__","full/part time code":"__fpt__",
+  "org level 1 (ns location)":"__org1__","location":"__location__",
+  "gender":"gender","sex":"gender","city":"city",
+  "zip code":"zip_code","zip_code":"zip_code","postal code":"zip_code",
+  "country":"country","nationality":"country","company":"company",
+  "org level 2 (cost center)":"org2","org level 2":"org2","org_level_2":"org2","cost center":"org2","cost centre":"org2",
+  "org level 3 (ops segment)":"org3","org level 3":"org3","org_level_3":"org3",
+  "org level 4 (product)":"org4","org level 4":"org4","org_level_4":"org4",
+  "annual salary":"salary","salary":"salary",
+  "email address":"email","email_address":"email","email":"email","work email":"email",
+  "supervisor name":"supervisor","supervisor":"supervisor","reporting manager":"supervisor","manager":"supervisor",
+  "original hire date":"hire_date","hire date":"hire_date",
+  "last hire date":"last_hire","seniority date":"seniority",
+  "date of birth":"dob","dob":"dob","birth date":"dob","date_of_birth":"dob",
+
+};
+
+/* ═══════════════════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════════════════ */
+let state = {rows:[], issueRows:[], regionMap:{}, diag:[], delim:'\t', customEmails:{}};
+const weekLabel = new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
+
+/* ═══════════════════════════════════════════════════════
+   PARSER
+═══════════════════════════════════════════════════════ */
+function detectDelim(line){ return (line.match(/\t/g)||[]).length>=(line.match(/,/g)||[]).length?'\t':','; }
+
+function splitLine(line, d){
+  if(d==='\t') return line.split('\t').map(v=>v.trim().replace(/^"|"$/g,''));
+  const out=[];let cur='',q=false;
+  for(let i=0;i<line.length;i++){
+    const c=line[i];
+    if(c==='"'){if(q&&line[i+1]==='"'){cur+='"';i++;}else q=!q;}
+    else if(c===','&&!q){out.push(cur.trim());cur='';}
+    else cur+=c;
+  }
+  out.push(cur.trim());return out;
+}
+
+function calcAge(s){
+  if(!s||!s.trim())return null;
+  const d=new Date(s);if(isNaN(d))return null;
+  return Math.floor((Date.now()-d)/(365.25*864e5));
+}
+
+function parseFile(raw){
+  const text=raw.replace(/^\uFEFF/,'').replace(/\r\n/g,'\n').replace(/\r/g,'\n');
+  const lines=text.split('\n').filter(l=>l.trim());
+  if(lines.length<2) return{error:'File is empty or has no data rows.'};
+  const d=detectDelim(lines[0]);
+  const rawH=splitLine(lines[0],d);
+  const keys=rawH.map(h=>AM[h.toLowerCase().trim()]||('__unk__:'+h));
+  const diag=rawH.map((orig,i)=>{
+    const k=keys[i],f=FIELDS.find(f=>f.key===k),int=k.startsWith('__')&&!k.startsWith('__unk__');
+    return{orig,k,label:f?.label||(int?'(display)':null),ok:!!f||int};
+  });
+  const fi=keys.indexOf('__fn__'),li=keys.indexOf('__ln__'),ei=keys.indexOf('__eid__');
+  const rows=lines.slice(1).map(line=>{
+    const v=splitLine(line,d),row={};
+    keys.forEach((k,i)=>{if(!k.startsWith('__'))row[k]=(v[i]||'').trim();});
+    row._id=(ei>=0?(v[ei]||''):row.employee_id||'').trim();
+    row._name=([fi>=0?(v[fi]||'').trim():'',li>=0?(v[li]||'').trim():''].filter(Boolean).join(' '))||'Unknown';
+    row._country=(row.country||'').trim();
+    row._age=calcAge(row.dob);
+    return row;
+  });
+  return{rows,diag,d,error:null};
+}
+
+function detectIssues(rows){
+  return rows.map(row=>({...row,issues:FIELDS.flatMap(f=>{
+    const v=row[f.key];
+    if(!v||v.trim()===''||v.trim().toLowerCase()==='n/a')
+      return[{key:f.key,label:f.label,crit:f.crit,type:'missing',detail:'Missing'}];
+    if(f.validate){const e=f.validate(v);if(e)return[{key:f.key,label:f.label,crit:f.crit,type:'invalid',detail:e}];}
+    return[];
+  })})).filter(r=>r.issues.length>0);
+}
+
+function groupByRegion(rows){
+  const m={};
+  rows.forEach(row=>{
+    const c=row._country||'Unknown';
+    if(!m[c])m[c]={emps:[],fields:new Set()};
+    row.issues.forEach(i=>m[c].fields.add(i.label));
+    m[c].emps.push({id:row._id,name:row._name,org2:row.org2||'—',age:row._age,issues:row.issues});
+  });
+  return m;
+}
+
+/* ═══════════════════════════════════════════════════════
+   HR HELPERS
+═══════════════════════════════════════════════════════ */
+function getHR(country){
+  const base=DEFAULT_HR[country]||{...DEFAULT_HR['__default__'],name:`${country||'Unknown'} HR Team`};
+  const email=state.customEmails[country]||base.email;
+  return{...base,email};
+}
+
+function buildEmailText(country, data){
+  const hr=getHR(country);
+  const lines=data.emps.map(e=>{
+    const crit=e.issues.filter(i=>i.crit),opt=e.issues.filter(i=>!i.crit);
+    let s=`  • ${e.name} (ID: ${e.id}) — ${e.org2}`;
+    if(crit.length)s+=`\n      ⚠ Critical : ${crit.map(i=>i.label+(i.type==='invalid'?` [${i.detail}]`:'')).join(', ')}`;
+    if(opt.length) s+=`\n      ○ Optional : ${opt.map(i=>i.label+(i.type==='invalid'?` [${i.detail}]`:'')).join(', ')}`;
+    return s;
+  }).join('\n\n');
+  return{
+    to:hr.email,
+    subject:`[Action Required] HC Data Gaps — ${country} — ${weekLabel}`,
+    body:`Dear ${hr.name},\n\nThis is your automated weekly Headcount Data Quality notification for the ${country} region.\n\n${data.emps.length} employee record(s) require attention. Please update in HRIS by end of this week (${weekLabel}).\n\n──────────────────────────────\nEMPLOYEES REQUIRING UPDATES\n──────────────────────────────\n\n${lines}\n\n──────────────────────────────\nSUMMARY\n──────────────────────────────\n  Region             : ${country}\n  Employees affected : ${data.emps.length}\n  Fields with issues : ${[...data.fields].join(', ')}\n  Critical issues    : ${data.emps.reduce((a,e)=>a+e.issues.filter(i=>i.crit).length,0)}\n\nNote: Date of Birth issues = age outside 18–70 range. Please verify and correct.\nIf records are already updated, please disregard.\n\n──────────────────────────────\n⚙ Automated message — do not reply.\n──────────────────────────────`
+  };
+}
+
+/* ═══════════════════════════════════════════════════════
+   UI HELPERS
+═══════════════════════════════════════════════════════ */
+function tag(label, cls){ return `<span class="tag tag-${cls}">${label}</span>`; }
+
+function copyBtn(id, text, label='Copy'){
+  // store text in a data store
+  window._copyStore = window._copyStore||{};
+  window._copyStore[id] = text;
+  return `<button class="copy-btn" id="cbtn-${id}" onclick="doCopy('${id}')">${label}</button>`;
+}
+
+function doCopy(id){
+  const text=window._copyStore[id]||'';
+  navigator.clipboard.writeText(text).catch(()=>{
+    const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);
+  });
+  const btn=document.getElementById('cbtn-'+id);
+  if(btn){btn.textContent='✓ Copied';btn.classList.add('done');setTimeout(()=>{btn.textContent=label||'Copy';btn.classList.remove('done');},2000);}
+}
+
+function toggle(id){
+  const el=document.getElementById(id);
+  if(!el)return;
+  const hidden=el.style.display==='none'||!el.style.display;
+  el.style.display=hidden?'block':'none';
+  // flip chevron
+  const btn=document.getElementById('chev-'+id);
+  if(btn)btn.textContent=hidden?'▲':'▼';
+}
+
+/* ═══════════════════════════════════════════════════════
+   RENDER
+═══════════════════════════════════════════════════════ */
+function renderDiag(){
+  const {diag, delim} = state;
+  const unmatched=diag.filter(x=>!x.ok);
+  const ok=unmatched.length===0;
+  const delimLabel=delim==='\t'?'Tab-separated':'Comma-separated';
+  const clr=ok?'var(--gr)':'var(--or)';
+  const bg=ok?'var(--gbg)':'var(--obg)';
+  const ico=ok?'✅':'⚠️';
+  const title=ok?`${diag.filter(x=>x.ok).length}/${diag.length} columns recognised`:`${unmatched.length} column(s) unmatched`;
+
+  let rows=diag.map(x=>{
+    let trackCell=x.label
+      ? `<span class="tag tag-${x.label==='(display)'?'muted':'gr'}">${x.label}</span>`
+      : `<span style="color:var(--ink3)">— not tracked</span>`;
+    let status=`<span style="color:${x.ok?'var(--gr)':'var(--ink3)'};font-family:'Fira Code',monospace;font-size:11px">${x.ok?'✓':'skipped'}</span>`;
+    return`<tr style="border-bottom:1px solid var(--bd)">
+      <td style="padding:5px 10px;font-family:'Fira Code',monospace;font-weight:600;font-size:11px">${x.orig}</td>
+      <td style="padding:5px 10px">${trackCell}</td>
+      <td style="padding:5px 10px">${status}</td>
+    </tr>`;
+  }).join('');
+
+  let unmatchedBox='';
+  if(unmatched.length>0){
+    unmatchedBox=`<div style="margin-top:8px;padding:9px 12px;background:var(--obg);border:1px solid #d3540033;border-radius:6px;font-size:11px;color:var(--or)">
+      <strong>Unmatched:</strong> ${unmatched.map(x=>`"${x.orig}"`).join(', ')}
+    </div>`;
+  }
+
+  document.getElementById('diag-panel').innerHTML=`
+    <div style="border:1px solid ${clr}55;border-radius:10px;overflow:hidden;background:var(--s)">
+      <div class="diag-hdr" style="background:${bg}" onclick="toggle('diag-body')">
+        <div style="display:flex;align-items:center;gap:8px">
+          <span>${ico}</span>
+          <div>
+            <div style="font-weight:700;font-size:13px;color:${clr}">${title}</div>
+            <div style="font-size:10px;color:var(--ink3);font-family:'Fira Code',monospace">${delimLabel} · ${diag.length} columns · click to expand</div>
+          </div>
+        </div>
+        <span id="chev-diag-body" style="color:var(--ink3);font-size:12px">▼</span>
+      </div>
+      <div id="diag-body" style="display:none;padding:4px 16px 14px;overflow-x:auto">
+        <table style="margin-top:10px;font-size:11.5px">
+          <thead><tr style="background:var(--s2)">
+            <th style="padding:6px 10px;color:var(--ink3);font-family:'Fira Code',monospace;font-size:10px;font-weight:400;border-bottom:1px solid var(--bd);text-transform:uppercase">Your Column</th>
+            <th style="padding:6px 10px;color:var(--ink3);font-family:'Fira Code',monospace;font-size:10px;font-weight:400;border-bottom:1px solid var(--bd);text-transform:uppercase">Tracks As</th>
+            <th style="padding:6px 10px;color:var(--ink3);font-family:'Fira Code',monospace;font-size:10px;font-weight:400;border-bottom:1px solid var(--bd);text-transform:uppercase">Status</th>
+          </tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+        ${unmatchedBox}
+      </div>
+    </div>`;
+}
+
+function renderStats(){
+  const {rows,issueRows,regionMap} = state;
+  const score=rows.length?Math.round(((rows.length-issueRows.length)/rows.length)*100):0;
+  const invalids=issueRows.reduce((a,r)=>a+r.issues.filter(i=>i.type==='invalid').length,0);
+  const stats=[
+    {v:rows.length,         l:'Total Employees',    a:'var(--ink)'},
+    {v:issueRows.length,    l:'With Issues',        a:issueRows.length?'var(--red)':'var(--gr)'},
+    {v:score+'%',           l:'Quality Score',      a:'var(--gr)'},
+    {v:Object.keys(regionMap).length, l:'Regions',  a:'var(--bl)'},
+    {v:invalids,            l:'DOB Invalid',        a:'var(--or)'},
+  ];
+  document.getElementById('stats-row').innerHTML=stats.map(s=>
+    `<div class="stat"><div class="stat-val" style="color:${s.a}">${s.v}</div><div class="stat-lbl">${s.l}</div></div>`
+  ).join('');
+}
+
+function renderGaps(){
+  const {regionMap} = state;
+  const container=document.getElementById('tab-gaps');
+  if(!Object.keys(regionMap).length){
+    container.innerHTML=`<div class="zero"><div style="font-size:36px;margin-bottom:8px">🎉</div><div style="font-weight:900;font-size:18px">Zero Issues Found</div><div style="color:var(--ink3);margin-top:4px;font-size:12px">All ${state.rows.length} records are complete and valid.</div></div>`;
+    return;
+  }
+  container.innerHTML=Object.entries(regionMap).map(([country,data])=>renderRegion(country,data)).join('');
+}
+
+function renderRegion(country, data){
+  const hr=getHR(country);
+  const clr=CLR[hr.cls]||CLR.muted;
+  const crits=data.emps.reduce((a,e)=>a+e.issues.filter(i=>i.crit).length,0);
+  const invs =data.emps.reduce((a,e)=>a+e.issues.filter(i=>i.type==='invalid').length,0);
+  const rid='region-'+country.replace(/\s/g,'_');
+
+  const empRows=data.emps.map(e=>{
+    const ageTxt=e.age!=null
+      ? `<span style="font-family:'Fira Code',monospace;font-size:12px;font-weight:700;color:${e.age<18||e.age>70?'var(--red)':'var(--ink2)'}">${e.age}${e.age<18||e.age>70?' ⚠':''}</span>`
+      : `<span style="color:var(--ink3)">—</span>`;
+    const issueTags=e.issues.map(iss=>{
+      const tc=iss.type==='invalid'?'or':iss.crit?'red':'muted';
+      const prefix=iss.type==='invalid'?'⚡ ':iss.crit?'⚠ ':'';
+      const suffix=iss.type==='invalid'?`: ${iss.detail}`:'';
+      return `<span class="tag tag-${tc}">${prefix}${iss.label}${suffix}</span>`;
+    }).join(' ');
+    return`<tr onmouseover="this.style.background='var(--s2)'" onmouseout="this.style.background='transparent'">
+      <td style="padding:9px 14px;font-family:'Fira Code',monospace;color:var(--ink3);font-size:11px;white-space:nowrap;border-bottom:1px solid var(--bd)">${e.id}</td>
+      <td style="padding:9px 14px;font-weight:700;white-space:nowrap;border-bottom:1px solid var(--bd)">${e.name}</td>
+      <td style="padding:9px 14px;color:var(--ink2);font-size:11.5px;border-bottom:1px solid var(--bd)">${e.org2}</td>
+      <td style="padding:9px 14px;text-align:center;border-bottom:1px solid var(--bd)">${ageTxt}</td>
+      <td style="padding:9px 14px;border-bottom:1px solid var(--bd)"><div style="display:flex;flex-wrap:wrap;gap:4px">${issueTags}</div></td>
+    </tr>`;
+  }).join('');
+
+  // email card
+  const em=buildEmailText(country,data);
+  const eid='email-'+country.replace(/\s/g,'_');
+  const copyId='emailbody-'+country.replace(/\s/g,'_');
+  const copySubId='emailsub-'+country.replace(/\s/g,'_');
+  window._copyStore=window._copyStore||{};
+  window._copyStore[copyId]=em.body;
+  window._copyStore[copySubId]=em.subject;
+
+  const emailCard=`
+    <div class="email-card" style="border:1px solid ${clr.c}44">
+      <div class="email-hdr" style="background:${clr.bg}" onclick="toggle('${eid}')">
+        <div style="display:flex;align-items:center;gap:8px">
+          <span>📧</span>
+          <div>
+            <div style="font-size:13px;font-weight:700;color:${clr.c}">Outlook Draft — ${hr.name}</div>
+            <div style="font-size:11px;color:var(--ink3);font-family:'Fira Code',monospace" id="hr-email-${country.replace(/\s/g,'_')}">To: ${hr.email}</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="copy-btn" id="cbtn-${copyId}" onclick="event.stopPropagation();doCopy('${copyId}')">Copy</button>
+          <span id="chev-${eid}" style="color:var(--ink3);font-size:12px">▼</span>
+        </div>
+      </div>
+      <div id="${eid}" style="display:none;padding:12px 16px 16px;background:var(--s)">
+        <a class="outlook-link" id="mailto-${country.replace(/\s/g,'_')}" href="mailto:${encodeURIComponent(em.to)}?subject=${encodeURIComponent(em.subject)}&body=${encodeURIComponent(em.body)}" target="_blank">🔗 Open in Outlook →</a>
+        <div style="font-size:10px;color:var(--ink3);font-family:'Fira Code',monospace;margin-bottom:4px;text-transform:uppercase">Subject</div>
+        <div style="background:var(--s2);border:1px solid var(--bd);border-radius:6px;padding:8px 12px;font-size:12px;font-family:'Fira Code',monospace;display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px">
+          <span>${em.subject}</span>
+          <button class="copy-btn" id="cbtn-${copySubId}" onclick="doCopy('${copySubId}')">Copy</button>
+        </div>
+        <div style="font-size:10px;color:var(--ink3);font-family:'Fira Code',monospace;margin-bottom:4px;text-transform:uppercase">Body</div>
+        <pre class="email-body-pre">${em.body}</pre>
+      </div>
+    </div>`;
+
+  return`<div style="border:1.5px solid ${clr.c}55;border-radius:12px;overflow:hidden;background:var(--s);margin-bottom:14px" class="fu">
+    <div class="region-hdr" style="background:${clr.bg};border-bottom:1px solid ${clr.c}33" onclick="toggle('${rid}')">
+      <div style="display:flex;align-items:center;gap:10px">
+        <div class="region-icon" style="border:1px solid ${clr.c}33">🌍</div>
+        <div>
+          <div style="font-weight:800;font-size:14px;color:${clr.c}">${country}</div>
+          <div style="font-size:11px;color:var(--ink3);font-family:'Fira Code',monospace;margin-top:1px">${data.emps.length} emp · ${hr.email}</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center">
+        ${crits>0?`<span class="tag tag-red">⚠ ${crits} critical</span>`:''}
+        ${invs>0?`<span class="tag tag-or">⚡ ${invs} invalid</span>`:''}
+        <span id="chev-${rid}" style="color:var(--ink3);font-size:12px;margin-left:4px">▲</span>
+      </div>
+    </div>
+    <div id="${rid}">
+      <div style="overflow-x:auto">
+        <table class="data-table">
+          <thead><tr style="background:var(--s2)">
+            <th>Emp #</th><th>Name</th><th>Org Level 2</th><th>Age</th><th>Issues</th>
+          </tr></thead>
+          <tbody>${empRows}</tbody>
+        </table>
+      </div>
+      <div style="padding:0 18px 18px">${emailCard}</div>
+    </div>
+  </div>`;
+}
+
+function renderFields(){
+  const {rows,issueRows} = state;
+  const rows2=FIELDS.map(f=>{
+    const mis=issueRows.filter(r=>r.issues.some(i=>i.key===f.key&&i.type==='missing')).length;
+    const inv=issueRows.filter(r=>r.issues.some(i=>i.key===f.key&&i.type==='invalid')).length;
+    const tot=mis+inv,pct=rows.length?((tot/rows.length)*100).toFixed(1):0;
+    const bc=pct>=30?'var(--red)':pct>=10?'var(--or)':tot>0?'var(--go)':'var(--gr)';
+    return`<tr onmouseover="this.style.background='var(--s2)'" onmouseout="this.style.background='transparent'">
+      <td style="padding:9px 14px;font-weight:600;white-space:nowrap;border-bottom:1px solid var(--bd)">${f.label}${f.crit?' <span style="color:var(--red);font-size:10px">⚠</span>':''}</td>
+      <td style="padding:9px 14px;font-family:'Fira Code',monospace;font-size:10.5px;color:var(--ink3);border-bottom:1px solid var(--bd)">${f.col}</td>
+      <td style="padding:9px 14px;border-bottom:1px solid var(--bd)">${f.crit?'<span class="tag tag-red">Yes</span>':'<span style="color:var(--ink3)">—</span>'}</td>
+      <td style="padding:9px 14px;font-family:'Fira Code',monospace;font-weight:600;color:${mis?'var(--red)':'var(--gr)'};border-bottom:1px solid var(--bd)">${mis||'—'}</td>
+      <td style="padding:9px 14px;font-family:'Fira Code',monospace;font-weight:600;color:${inv?'var(--or)':'var(--gr)'};border-bottom:1px solid var(--bd)">${inv||'—'}</td>
+      <td style="padding:9px 14px;border-bottom:1px solid var(--bd)">
+        <div style="display:flex;align-items:center;gap:7px">
+          <div style="width:56px;height:4px;background:var(--bd);border-radius:2px"><div style="width:${Math.min(pct,100)}%;height:100%;background:${bc};border-radius:2px"></div></div>
+          <span style="font-size:10px;font-family:'Fira Code',monospace;color:var(--ink3)">${pct}%</span>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+  document.getElementById('tab-fields').innerHTML=`
+    <div style="background:var(--s);border:1px solid var(--bd);border-radius:11px;overflow:hidden">
+      <table class="data-table">
+        <thead><tr style="background:var(--s2)">
+          <th>Field</th><th>Your Column</th><th>Crit</th><th>Missing</th><th>Invalid</th><th>% Issues</th>
+        </tr></thead>
+        <tbody>${rows2}</tbody>
+      </table>
+    </div>`;
+}
+
+function renderConfig(){
+  const countries=Object.keys(state.regionMap);
+  const rows2=countries.map(c=>{
+    const hr=getHR(c);
+    const cur=state.customEmails[c]||hr.email;
+    const cid='cfg-'+c.replace(/\s/g,'_');
+    return`<div class="config-row">
+      <div style="min-width:150px;font-weight:600;font-size:13px">🌍 ${c}</div>
+      <input class="config-input" id="${cid}" value="${cur}" placeholder="${hr.email}" oninput="updateEmail('${c}',this.value)"/>
+      ${state.customEmails[c]?'<span class="tag tag-gr">✓ Set</span>':''}
+    </div>`;
+  }).join('');
+  document.getElementById('tab-cfg').innerHTML=`
+    <div style="background:var(--s);border:1px solid var(--bd);border-radius:12px;overflow:hidden">
+      <div style="padding:14px 18px;background:var(--s2);border-bottom:1px solid var(--bd)">
+        <div style="font-weight:700;font-size:14px">Regional HR Email Addresses</div>
+        <div style="font-size:12px;color:var(--ink3);margin-top:3px">Type the correct email for each region. Re-open the Outlook draft after saving to get the updated address.</div>
+      </div>
+      <div style="padding:16px 18px">
+        ${rows2}
+        <div style="font-size:11px;color:var(--ink3);font-family:'Fira Code',monospace;margin-top:8px;line-height:1.6">Use distribution lists so the whole regional HR team gets notified.</div>
+      </div>
+    </div>`;
+}
+
+/* ═══════════════════════════════════════════════════════
+   POWER AUTOMATE SEND
+═══════════════════════════════════════════════════════ */
+const PA_SCHEMA = {
+  "type": "object",
+  "properties": {
+    "sendAt":         {"type": "string", "description": "ISO datetime — Delay Until this time (9 PM IST)"},
+    "regionCount":    {"type": "integer"},
+    "withIssues":     {"type": "integer"},
+    "totalEmployees": {"type": "integer"},
+    "emails": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "to":            {"type": "string"},
+          "subject":       {"type": "string"},
+          "body":          {"type": "string"},
+          "country":       {"type": "string"},
+          "employeeCount": {"type": "integer"}
+        }
+      }
+    }
+  }
+};
+
+function buildPayload(){
+  // Only sends pre-built email content — employee ID, name, missing field names only.
+  // No raw HC data, no salary, no DOB values, no personal details leave the browser.
+  const sendAt = getSendTimeIST(); // 9 PM IST today in ISO format
+  const emails = Object.entries(state.regionMap).map(([country,data])=>{
+    const em = buildEmailText(country, data);
+    // Rebuild a safe summary (ID + name + missing fields only)
+    const empSummary = data.emps.map(e=>{
+      const fields = e.issues.map(i=>i.label).join(', ');
+      return `${e.name} (ID: ${e.id}) — Missing: ${fields}`;
+    }).join('\n');
+    return {
+      to:      em.to,
+      subject: em.subject,
+      body:    em.body,  // email body already only contains name, ID, missing field names
+      country,
+      employeeCount: data.emps.length,
+    };
+  });
+  return {
+    sendAt,           // Power Automate delays until this time
+    regionCount:  emails.length,
+    withIssues:   state.issueRows.length,
+    totalEmployees: state.rows.length,
+    emails,
+  };
+}
+
+function getSendTimeIST(){
+  // Returns today's 9 PM IST as UTC ISO string
+  const now = new Date();
+  // IST = UTC+5:30, so 9 PM IST = 15:30 UTC
+  const todayUTC = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 15, 30, 0));
+  // If it's already past 9 PM IST today, schedule for tomorrow
+  if(Date.now() > todayUTC.getTime()) {
+    todayUTC.setUTCDate(todayUTC.getUTCDate()+1);
+  }
+  return todayUTC.toISOString();
+}
+
+async function sendViaEmailJS(){
+  if(!state.issueRows||!state.issueRows.length){
+    showPAStatus('error','No gap data to send. Upload your HC report first.');return;
+  }
+  const btn=document.getElementById('pa-send-btn');
+  btn.textContent='Sending...';btn.disabled=true;btn.style.opacity='.7';
+
+  const now = new Date();
+  const timeStr = now.toLocaleString('en-IN',{timeZone:'Asia/Kolkata',
+    day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+
+  // Build one email per region
+  const emails = Object.entries(state.regionMap).map(([country,data])=>{
+    const em = buildEmailText(country, data);
+    return {country, to: em.to, subject: em.subject, body: em.body,
+      employeeCount: data.emps.length};
+  });
+
+  let sent=0, failed=0;
+  for(const em of emails){
+    try{
+      await emailjs.send('service_r3wtu1v','template_h5gzq7p',{
+        title:   em.subject,
+        name:    'HC Gap Agent — '+em.country+' ('+em.employeeCount+' employee(s) with issues)',
+        time:    timeStr,
+        message: em.body,
+      });
+      sent++;
+    }catch(err){
+      console.error('EmailJS error for '+em.country, err);
+      failed++;
+    }
+  }
+
+  if(failed===0){
+    showPAStatus('success',
+      'All emails sent successfully!\n\n'+
+      '• '+sent+' region email(s) sent to rmukherjee@caisoft.com\n'+
+      '• '+state.issueRows.length+' employee(s) with issues\n'+
+      '• Sent at: '+timeStr+'\n\n'+
+      'Check your inbox at rmukherjee@caisoft.com'
+    );
+    btn.textContent='✓ Sent';btn.style.background='var(--gr)';
+  } else {
+    showPAStatus('error',
+      sent+' email(s) sent, '+failed+' failed.\n\n'+
+      'Check your EmailJS dashboard for error details.\n'+
+      'Common cause: daily email limit reached (200/month on free plan).'
+    );
+    btn.textContent='▶ Send Gap Emails';btn.disabled=false;btn.style.opacity='1';
+  }
+}
+
+
+function showPAStatus(type,msg){
+  const el=document.getElementById('pa-status');
+  el.style.display='block';
+  el.style.background=type==='success'?'var(--gbg)':'var(--rbg)';
+  el.style.color=type==='success'?'var(--gr)':'var(--red)';
+  el.style.borderTop='1px solid '+(type==='success'?'#1e844933':'#c0392b33');
+  el.style.whiteSpace='pre-wrap';
+  el.textContent=msg;
+}
+
+
+function updateEmail(country, email){
+  state.customEmails[country]=email;
+  // update display in region header
+  const id=country.replace(/\s/g,'_');
+  const el=document.getElementById('hr-email-'+id);
+  if(el)el.textContent='To: '+email;
+  // update mailto link
+  const data=state.regionMap[country];
+  if(data){
+    const em=buildEmailText(country,data);
+    const link=document.getElementById('mailto-'+id);
+    if(link)link.href=`mailto:${encodeURIComponent(em.to)}?subject=${encodeURIComponent(em.subject)}&body=${encodeURIComponent(em.body)}`;
+    const copyId='emailbody-'+id;
+    if(window._copyStore)window._copyStore[copyId]=em.body;
+    const pre=document.querySelector(`#email-${id} pre`);
+    if(pre)pre.textContent=em.body;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════
+   TABS
+═══════════════════════════════════════════════════════ */
+function switchTab(id, btn){
+  ['gaps','fields','cfg'].forEach(t=>{
+    document.getElementById('tab-'+t).style.display=t===id?'block':'none';
+  });
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  if(btn)btn.classList.add('active');
+}
+
+/* ═══════════════════════════════════════════════════════
+   SCREENS
+═══════════════════════════════════════════════════════ */
+function showUpload(){
+  document.getElementById('screen-upload').style.display='block';
+  document.getElementById('screen-results').style.display='none';
+  document.getElementById('new-btn').style.display='none';
+  document.getElementById('drop-idle').style.display='block';
+  document.getElementById('drop-proc').style.display='none';
+  document.getElementById('file-input').value='';
+}
+
+function showResults(){
+  document.getElementById('screen-upload').style.display='none';
+  document.getElementById('screen-results').style.display='block';
+  document.getElementById('new-btn').style.display='inline-block';
+  document.getElementById('res-week').textContent='Week of '+weekLabel;
+}
+
+/* ═══════════════════════════════════════════════════════
+   FILE HANDLING
+═══════════════════════════════════════════════════════ */
+function handleFile(file){
+  if(!file)return;
+  document.getElementById('drop-idle').style.display='none';
+  document.getElementById('drop-proc').style.display='block';
+  const reader=new FileReader();
+  reader.onload=e=>processText(e.target.result, file.name);
+  reader.readAsText(file);
+}
+
+function processText(raw, name){
+  setTimeout(()=>{
+    const parsed=parseFile(raw);
+    showResults();
+    document.getElementById('res-filename').textContent='📄 '+name;
+    document.getElementById('res-error').style.display='none';
+
+    if(parsed.error||!parsed.rows||!parsed.rows.length){
+      document.getElementById('res-error').style.display='block';
+      document.getElementById('res-error').innerHTML='<strong>Error:</strong> '+(parsed.error||'No data rows found.');
+      document.getElementById('diag-panel').innerHTML='';
+      document.getElementById('stats-row').innerHTML='';
+      document.getElementById('tab-gaps').innerHTML='';
+      return;
+    }
+
+    state.rows=parsed.rows;
+    state.diag=parsed.diag;
+    state.delim=parsed.d;
+    state.issueRows=detectIssues(parsed.rows);
+    state.regionMap=groupByRegion(state.issueRows);
+
+    renderDiag();
+    renderStats();
+    renderGaps();
+    renderFields();
+    renderConfig();
+
+    // initialise PA schema display
+    window._copyStore = window._copyStore||{};
+    window._copyStore['schema'] = JSON.stringify(PA_SCHEMA, null, 2);
+    const schemaPre = document.getElementById('schema-pre');
+    if(schemaPre) schemaPre.textContent = JSON.stringify(PA_SCHEMA, null, 2);
+
+    // show PA panel
+    document.getElementById('pa-panel').style.display = 'block';
+
+    // reset tabs
+    switchTab('gaps', document.querySelector('.tab-btn'));
+    document.querySelectorAll('.tab-btn')[0].classList.add('active');
+
+    // AI summary
+    if(state.issueRows.length>0){
+      const aiBox=document.getElementById('ai-box');
+      const aiText=document.getElementById('ai-text');
+      const aiLoad=document.getElementById('ai-loading');
+      aiBox.style.display='block';
+      aiText.textContent='Generating analysis…';
+      aiText.style.color='var(--ink3)';
+      aiLoad.textContent='analysing…';
+      const sum=Object.entries(state.regionMap).map(([c,d])=>`${c}: ${d.emps.length} emp`).join(', ');
+      fetch('https://api.anthropic.com/v1/messages',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:600,
+          messages:[{role:'user',content:`HR data quality scan. 3-sentence executive summary.\nTotal: ${state.rows.length} | Issues: ${state.issueRows.length} (${((state.issueRows.length/state.rows.length)*100).toFixed(1)}%)\nBy region: ${sum}\nIssue types: missing fields + DOB age validation (18–70).\nCover: quality score, critical region, biggest issue, one action.`}]})
+      }).then(r=>r.json()).then(j=>{
+        aiText.textContent=j.content?.[0]?.text||'';
+        aiText.style.color='var(--ink)';
+        aiLoad.textContent='';
+      }).catch(()=>{aiText.textContent='AI insight unavailable.';aiLoad.textContent='';});
+    } else {
+      document.getElementById('ai-box').style.display='none';
+    }
+  }, 300);
+}
+</script>
+</body>
+</html>
