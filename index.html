@@ -444,7 +444,13 @@ const weekLabel = new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'sh
 /* ═══════════════════════════════════════════════════════
    PARSER
 ═══════════════════════════════════════════════════════ */
-function detectDelim(line){ return (line.match(/\t/g)||[]).length>=(line.match(/,/g)||[]).length?'\t':','; }
+function detectDelim(line){
+  const tabs=( line.match(/\t/g)||[]).length;
+  // Count commas OUTSIDE quotes only
+  let commasOutsideQuotes=0,inQ=false;
+  for(const c of line){ if(c==='"') inQ=!inQ; else if(c===','&&!inQ) commasOutsideQuotes++; }
+  return tabs>=commasOutsideQuotes?'\t':',';
+}
 
 function splitLine(line, d){
   if(d==='\t') return line.split('\t').map(v=>v.trim().replace(/^"|"$/g,''));
@@ -482,6 +488,7 @@ function parseFile(raw){
 
   if(lines.length<2) return{error:'Could not find header row in file.'};
 
+  // Detect delimiter from the REAL header row (after metadata skip)
   const d=detectDelim(lines[0]);
   const rawH=splitLine(lines[0],d);
   const keys=rawH.map(h=>AM[h.toLowerCase().trim()]||('__unk__:'+h));
