@@ -385,7 +385,11 @@ const FIELDS = [
   {key:"email",     label:"Email Address",              col:"Email Address",             crit:true},
   {key:"supervisor",label:"Supervisor Name",            col:"Supervisor Name",           crit:true,
    validateWithRow(v, row){
-     if(!v||!v.trim()) return null; // empty handled by missing check
+     if(!v||!v.trim()){
+       // Skip supervisor check only for Brent Pietrzak (CEO, Employee ID 50420)
+       if(row._id==='50420') return 'SKIP_MISSING';
+       return null; // flag as missing for everyone else
+     }
      // Check if employee is their own manager
      if(row._supid && row._id && row._supid.trim()===row._id.trim())
        return `Employee is their own manager (Supervisor ID = ${row._supid})`;
@@ -472,7 +476,21 @@ function calcAge(s){
 
 function parseFile(raw){
   const text=raw.replace(/^\uFEFF/,'').replace(/\r\n/g,'\n').replace(/\r/g,'\n');
-  let lines=text.split('\n').filter(l=>l.trim());
+
+  // Split into logical CSV rows — handles newlines inside quoted fields
+  function splitCSVRows(str){
+    const rows=[]; let cur='', inQ=false;
+    for(let i=0;i<str.length;i++){
+      const c=str[i];
+      if(c==='"'){ if(inQ&&str[i+1]==='"'){cur+='"';i++;} else inQ=!inQ; cur+=c; }
+      else if(c==='\n'&&!inQ){ if(cur.trim()) rows.push(cur); cur=''; }
+      else cur+=c;
+    }
+    if(cur.trim()) rows.push(cur);
+    return rows;
+  }
+
+  let lines=splitCSVRows(text);
   if(lines.length<2) return{error:'File is empty or has no data rows.'};
 
   // Auto-detect header row — skip metadata rows at top (e.g. "Headcount Report", "Run Date/Time:")
@@ -537,12 +555,16 @@ function detectIssues(rows){
     if(f.skipForTypes && f.skipForTypes.includes((row._etype||'').toLowerCase())) return [];
     const v=row[f.key];
     const vt=v?v.trim():'';
-    if(!vt||vt.toLowerCase()==='n/a'||vt.toLowerCase()==='<none>'||vt.toLowerCase()==='none')
-      return[{key:f.key,label:f.label,crit:f.crit,type:'missing',detail:'Missing'}];
+    const isEmpty=!vt||vt.toLowerCase()==='n/a'||vt.toLowerCase()==='<none>'||vt.toLowerCase()==='none';
+    // Check row-level validation first — it may signal to skip missing check
+    if(f.validateWithRow){
+      const e=f.validateWithRow(v,row);
+      if(e==='SKIP_MISSING') return []; // top-level executive, no supervisor expected
+      if(e&&!isEmpty) return[{key:f.key,label:f.label,crit:f.crit,type:'invalid',detail:e}];
+    }
+    if(isEmpty) return[{key:f.key,label:f.label,crit:f.crit,type:'missing',detail:'Missing'}];
     // field-level validation (no row context needed)
     if(f.validate){const e=f.validate(v);if(e)return[{key:f.key,label:f.label,crit:f.crit,type:'invalid',detail:e}];}
-    // row-level validation (needs access to other fields)
-    if(f.validateWithRow){const e=f.validateWithRow(v,row);if(e)return[{key:f.key,label:f.label,crit:f.crit,type:'invalid',detail:e}];}
     return[];
   })})).filter(r=>r.issues.length>0);
 }
