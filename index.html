@@ -316,12 +316,36 @@ main{max-width:980px;margin:0 auto;padding:32px 20px}
 /* ═══════════════════════════════════════════════════════
    DATA
 ═══════════════════════════════════════════════════════ */
+// Country → Region mapping
+const COUNTRY_REGION = {
+  // North America
+  "United States":"North America","Canada":"North America","Mexico":"North America",
+  // South America
+  "Brazil":"South America","Colombia":"South America","Chile":"South America",
+  "Ecuador":"South America","Paraguay":"South America",
+  // EMEA
+  "United Kingdom":"EMEA","Germany":"EMEA","France":"EMEA","Netherlands":"EMEA",
+  "Spain":"EMEA","Italy":"EMEA","Belgium":"EMEA","Switzerland":"EMEA",
+  "Sweden":"EMEA","Norway":"EMEA","Austria":"EMEA","Poland":"EMEA",
+  "Czech Republic":"EMEA","Hungary":"EMEA","Romania":"EMEA","Bulgaria":"EMEA",
+  "Lithuania":"EMEA","Ukraine":"EMEA","Ireland":"EMEA","Turkey":"EMEA",
+  "Tunisia":"EMEA","Nigeria":"EMEA","Jordan":"EMEA","Republic of Moldova":"EMEA",
+  // APAC
+  "India":"APAC","China":"APAC","Japan":"APAC","Singapore":"APAC",
+  "Australia":"APAC","New Zealand":"APAC","Malaysia":"APAC","Indonesia":"APAC",
+  "Philippines":"APAC","Thailand":"APAC","Vietnam":"APAC","Sri Lanka":"APAC",
+};
+
+function getRegion(country){
+  return COUNTRY_REGION[country] || "Other";
+}
+
 const DEFAULT_HR = {
-  "United States": {name:"US HR Team",    email:"us-hr@company.com",   cls:"bl"},
-  "India":         {name:"India HR Team", email:"india-hr@company.com",cls:"go"},
-  "United Kingdom":{name:"UK HR Team",    email:"uk-hr@company.com",   cls:"gr"},
-  "Singapore":     {name:"APAC HR Team",  email:"apac-hr@company.com", cls:"or"},
-  "__default__":   {name:"Regional HR",   email:"hr@company.com",      cls:"muted"},
+  "North America": {name:"North America HR Team", email:"na-hr@company.com",  cls:"bl"},
+  "South America": {name:"South America HR Team", email:"sa-hr@company.com",  cls:"go"},
+  "EMEA":          {name:"EMEA HR Team",           email:"emea-hr@company.com",cls:"gr"},
+  "APAC":          {name:"APAC HR Team",           email:"apac-hr@company.com",cls:"or"},
+  "Other":         {name:"Regional HR",            email:"hr@company.com",     cls:"muted"},
 };
 const CLR = {
   bl:{c:"var(--bl)",bg:"var(--bbg)"},
@@ -332,17 +356,41 @@ const CLR = {
 };
 
 const FIELDS = [
-  {key:"gender",    label:"Gender",                    col:"Gender",                    crit:true},
-  {key:"city",      label:"City",                      col:"City",                      crit:true},
-  {key:"zip_code",  label:"Zip Code",                  col:"Zip Code",                  crit:true},
+  {key:"gender",    label:"Gender",                    col:"Gender",                    crit:true,
+   validate(v){
+     if(!v||!v.trim()) return null; // empty handled by missing check
+     const valid=["male","female"];
+     if(!valid.includes(v.toLowerCase().trim())) return `Invalid value: "${v}" — must be Male or Female`;
+     return null;
+   }},
+  {key:"city",      label:"City",                      col:"City",                      crit:false, skip:true},
+  {key:"zip_code",  label:"Zip Code",                  col:"Zip Code",                  crit:false, skip:true},
   {key:"country",   label:"Country",                   col:"Country",                   crit:true},
   {key:"company",   label:"Company",                   col:"Company",                   crit:true},
   {key:"org2",      label:"Org Level 2 (Cost Center)", col:"Org Level 2 (Cost Center)", crit:true},
   {key:"org3",      label:"Org Level 3 (Ops Segment)", col:"Org Level 3 (Ops Segment)", crit:true},
   {key:"org4",      label:"Org Level 4 (Product)",     col:"Org Level 4 (Product)",     crit:true},
-  {key:"salary",    label:"Annual Salary",              col:"Annual Salary",             crit:true},
+  {key:"salary",    label:"Annual Salary",              col:"Annual Salary",             crit:true,
+   skipForTypes:['contractor/consultant','agency temp','intern','temporary employee'],
+   validateWithRow(v, row){
+     if(!v||!v.trim()) return null; // empty handled separately
+     // Flag salary of 0 or 1 for Regular and PEO only
+     const etype=(row._etype||'').toLowerCase();
+     if(etype==='regular'||etype==='peo'){
+       const num=parseFloat(String(v).replace(/[^0-9.-]/g,''));
+       if(!isNaN(num)&&(num===0||num===1)) return `Salary is ${num} — invalid for ${row._etypeDisplay||etype} employees (must be > 1)`;
+     }
+     return null;
+   }},
   {key:"email",     label:"Email Address",              col:"Email Address",             crit:true},
-  {key:"supervisor",label:"Supervisor Name",            col:"Supervisor Name",           crit:true},
+  {key:"supervisor",label:"Supervisor Name",            col:"Supervisor Name",           crit:true,
+   validateWithRow(v, row){
+     if(!v||!v.trim()) return null; // empty handled by missing check
+     // Check if employee is their own manager
+     if(row._supid && row._id && row._supid.trim()===row._id.trim())
+       return `Employee is their own manager (Supervisor ID = ${row._supid})`;
+     return null;
+   }},
   {key:"hire_date", label:"Original Hire Date",         col:"Original Hire Date",        crit:true},
   {key:"last_hire", label:"Last Hire Date",             col:"Last Hire Date",            crit:true},
   {key:"seniority", label:"Seniority Date",             col:"Seniority Date",            crit:true},
@@ -352,7 +400,7 @@ const FIELDS = [
      const d=new Date(v);if(isNaN(d))return"Invalid date";
      const age=Math.floor((Date.now()-d)/(365.25*864e5));
      if(age<18)return`Age ${age} — under 18`;
-     if(age>70)return`Age ${age} — over 70, verify`;
+     if(age>75)return`Age ${age} — over 75, verify`;
      return null;
    }},
 ];
@@ -390,7 +438,7 @@ const AM = {
 /* ═══════════════════════════════════════════════════════
    STATE
 ═══════════════════════════════════════════════════════ */
-let state = {rows:[], issueRows:[], regionMap:{}, diag:[], delim:'\t', customEmails:{}};
+let state = {rows:[], issueRows:[], regionMap:{}, diag:[], delim:'\t', customEmails:{}, terminatedCount:0};
 const weekLabel = new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
 
 /* ═══════════════════════════════════════════════════════
@@ -418,8 +466,22 @@ function calcAge(s){
 
 function parseFile(raw){
   const text=raw.replace(/^\uFEFF/,'').replace(/\r\n/g,'\n').replace(/\r/g,'\n');
-  const lines=text.split('\n').filter(l=>l.trim());
+  let lines=text.split('\n').filter(l=>l.trim());
   if(lines.length<2) return{error:'File is empty or has no data rows.'};
+
+  // Auto-detect header row — skip metadata rows at top (e.g. "Headcount Report", "Run Date/Time:")
+  // The real header row is the first line that contains "Employee Number" or similar ID column
+  let headerIdx=0;
+  for(let i=0;i<Math.min(lines.length,5);i++){
+    const lower=lines[i].toLowerCase();
+    if(lower.includes('employee number')||lower.includes('employee id')||lower.includes('emp_id')){
+      headerIdx=i; break;
+    }
+  }
+  lines=lines.slice(headerIdx); // strip metadata rows above header
+
+  if(lines.length<2) return{error:'Could not find header row in file.'};
+
   const d=detectDelim(lines[0]);
   const rawH=splitLine(lines[0],d);
   const keys=rawH.map(h=>AM[h.toLowerCase().trim()]||('__unk__:'+h));
@@ -428,24 +490,52 @@ function parseFile(raw){
     return{orig,k,label:f?.label||(int?'(display)':null),ok:!!f||int};
   });
   const fi=keys.indexOf('__fn__'),li=keys.indexOf('__ln__'),ei=keys.indexOf('__eid__');
-  const rows=lines.slice(1).map(line=>{
+  const estIdx=keys.indexOf('__estatus__'); // employment status index
+
+  let rows=lines.slice(1).map(line=>{
     const v=splitLine(line,d),row={};
     keys.forEach((k,i)=>{if(!k.startsWith('__'))row[k]=(v[i]||'').trim();});
     row._id=(ei>=0?(v[ei]||''):row.employee_id||'').trim();
+    row._lastname=(li>=0?(v[li]||'').trim():'').toLowerCase();
+    const sidIdx=keys.indexOf('__supervisor_id__');
+    row._supid=(sidIdx>=0?(v[sidIdx]||'').trim():'');
+    const etypeIdx=keys.indexOf('__etype__');
+    row._etypeDisplay=(etypeIdx>=0?(v[etypeIdx]||'').trim():'');
+    row._etype=(etypeIdx>=0?(v[etypeIdx]||'').trim().toLowerCase():'');
     row._name=([fi>=0?(v[fi]||'').trim():'',li>=0?(v[li]||'').trim():''].filter(Boolean).join(' '))||'Unknown';
     row._country=(row.country||'').trim();
     row._age=calcAge(row.dob);
+    row._status=(estIdx>=0?(v[estIdx]||'').trim():'').toLowerCase();
     return row;
   });
-  return{rows,diag,d,error:null};
+
+  // Filter out Terminated and test employees
+  const totalBefore=rows.length;
+  rows=rows.filter(r=>{
+    if(r._status==='terminated') return false;
+    // exclude test employees by last name or employee type
+    if(r._lastname==='test') return false;
+    if(r._etype==='test employee') return false;
+    return true;
+  });
+  const terminatedCount=totalBefore-rows.length;
+
+  return{rows,diag,d,terminatedCount,error:null};
 }
 
 function detectIssues(rows){
   return rows.map(row=>({...row,issues:FIELDS.flatMap(f=>{
+    if(f.skip) return []; // skip this field entirely
+    // Skip salary check for non-Regular/PEO employee types
+    if(f.skipForTypes && f.skipForTypes.includes((row._etype||'').toLowerCase())) return [];
     const v=row[f.key];
-    if(!v||v.trim()===''||v.trim().toLowerCase()==='n/a')
+    const vt=v?v.trim():'';
+    if(!vt||vt.toLowerCase()==='n/a'||vt.toLowerCase()==='<none>'||vt.toLowerCase()==='none')
       return[{key:f.key,label:f.label,crit:f.crit,type:'missing',detail:'Missing'}];
+    // field-level validation (no row context needed)
     if(f.validate){const e=f.validate(v);if(e)return[{key:f.key,label:f.label,crit:f.crit,type:'invalid',detail:e}];}
+    // row-level validation (needs access to other fields)
+    if(f.validateWithRow){const e=f.validateWithRow(v,row);if(e)return[{key:f.key,label:f.label,crit:f.crit,type:'invalid',detail:e}];}
     return[];
   })})).filter(r=>r.issues.length>0);
 }
@@ -453,10 +543,11 @@ function detectIssues(rows){
 function groupByRegion(rows){
   const m={};
   rows.forEach(row=>{
-    const c=row._country||'Unknown';
-    if(!m[c])m[c]={emps:[],fields:new Set()};
-    row.issues.forEach(i=>m[c].fields.add(i.label));
-    m[c].emps.push({id:row._id,name:row._name,org2:row.org2||'—',age:row._age,issues:row.issues});
+    const region=getRegion(row._country||'Unknown');
+    if(!m[region])m[region]={emps:[],fields:new Set(),countries:new Set()};
+    row.issues.forEach(i=>m[region].fields.add(i.label));
+    m[region].countries.add(row._country||'Unknown');
+    m[region].emps.push({id:row._id,name:row._name,org2:row.org2||'—',age:row._age,country:row._country||'—',etype:row._etypeDisplay||'—',issues:row.issues});
   });
   return m;
 }
@@ -465,24 +556,25 @@ function groupByRegion(rows){
    HR HELPERS
 ═══════════════════════════════════════════════════════ */
 function getHR(country){
-  const base=DEFAULT_HR[country]||{...DEFAULT_HR['__default__'],name:`${country||'Unknown'} HR Team`};
-  const email=state.customEmails[country]||base.email;
-  return{...base,email};
+  const region=getRegion(country);
+  const base=DEFAULT_HR[region]||DEFAULT_HR["Other"];
+  const email=state.customEmails[region]||base.email;
+  return{...base,name:base.name,region,email};
 }
 
 function buildEmailText(country, data){
   const hr=getHR(country);
   const lines=data.emps.map(e=>{
     const crit=e.issues.filter(i=>i.crit),opt=e.issues.filter(i=>!i.crit);
-    let s=`  • ${e.name} (ID: ${e.id}) — ${e.org2}`;
+    let s=`  • ${e.name} (ID: ${e.id}) | ${e.etype} | ${e.country} — ${e.org2}`;
     if(crit.length)s+=`\n      ⚠ Critical : ${crit.map(i=>i.label+(i.type==='invalid'?` [${i.detail}]`:'')).join(', ')}`;
     if(opt.length) s+=`\n      ○ Optional : ${opt.map(i=>i.label+(i.type==='invalid'?` [${i.detail}]`:'')).join(', ')}`;
     return s;
   }).join('\n\n');
   return{
     to:hr.email,
-    subject:`[Action Required] HC Data Gaps — ${country} — ${weekLabel}`,
-    body:`Dear ${hr.name},\n\nThis is your automated weekly Headcount Data Quality notification for the ${country} region.\n\n${data.emps.length} employee record(s) require attention. Please update in HRIS by end of this week (${weekLabel}).\n\n──────────────────────────────\nEMPLOYEES REQUIRING UPDATES\n──────────────────────────────\n\n${lines}\n\n──────────────────────────────\nSUMMARY\n──────────────────────────────\n  Region             : ${country}\n  Employees affected : ${data.emps.length}\n  Fields with issues : ${[...data.fields].join(', ')}\n  Critical issues    : ${data.emps.reduce((a,e)=>a+e.issues.filter(i=>i.crit).length,0)}\n\nNote: Date of Birth issues = age outside 18–70 range. Please verify and correct.\nIf records are already updated, please disregard.\n\n──────────────────────────────\n⚙ Automated message — do not reply.\n──────────────────────────────`
+    subject:`[Action Required] HC Data Gaps — ${country} Region — ${weekLabel}`,
+    body:`Dear ${hr.name},\n\nThis is your automated weekly Headcount Data Quality notification for the ${country} region (${[...data.countries].join(', ')}).\n\n${data.emps.length} employee record(s) require attention. Please update in HRIS by end of this week (${weekLabel}).\n\n──────────────────────────────\nEMPLOYEES REQUIRING UPDATES\n──────────────────────────────\n\n${lines}\n\n──────────────────────────────\nSUMMARY\n──────────────────────────────\n  Region             : ${country}\n  Employees affected : ${data.emps.length}\n  Fields with issues : ${[...data.fields].join(', ')}\n  Critical issues    : ${data.emps.reduce((a,e)=>a+e.issues.filter(i=>i.crit).length,0)}\n\nNote: Date of Birth issues = age outside 18–75 range, or invalid gender value. Please verify and correct.\nIf records are already updated, please disregard.\n\n──────────────────────────────\n⚙ Automated message — do not reply.\n──────────────────────────────`
   };
 }
 
@@ -584,6 +676,7 @@ function renderStats(){
     {v:issueRows.length,    l:'With Issues',        a:issueRows.length?'var(--red)':'var(--gr)'},
     {v:score+'%',           l:'Quality Score',      a:'var(--gr)'},
     {v:Object.keys(regionMap).length, l:'Regions',  a:'var(--bl)'},
+    {v:state.terminatedCount||0, l:'Terminated (excluded)', a:'var(--ink3)'},
     {v:invalids,            l:'DOB Invalid',        a:'var(--or)'},
   ];
   document.getElementById('stats-row').innerHTML=stats.map(s=>
@@ -669,7 +762,7 @@ function renderRegion(country, data){
         <div class="region-icon" style="border:1px solid ${clr.c}33">🌍</div>
         <div>
           <div style="font-weight:800;font-size:14px;color:${clr.c}">${country}</div>
-          <div style="font-size:11px;color:var(--ink3);font-family:'Fira Code',monospace;margin-top:1px">${data.emps.length} emp · ${hr.email}</div>
+          <div style="font-size:11px;color:var(--ink3);font-family:'Fira Code',monospace;margin-top:1px">${data.emps.length} emp · ${[...data.countries].join(', ')}</div>
         </div>
       </div>
       <div style="display:flex;gap:6px;align-items:center">
@@ -682,7 +775,7 @@ function renderRegion(country, data){
       <div style="overflow-x:auto">
         <table class="data-table">
           <thead><tr style="background:var(--s2)">
-            <th>Emp #</th><th>Name</th><th>Org Level 2</th><th>Age</th><th>Issues</th>
+            <th>Emp #</th><th>Name</th><th>Emp Type</th><th>Country</th><th>Org Level 2</th><th>Age</th><th>Issues</th>
           </tr></thead>
           <tbody>${empRows}</tbody>
         </table>
@@ -725,7 +818,7 @@ function renderFields(){
 }
 
 function renderConfig(){
-  const countries=Object.keys(state.regionMap);
+  const countries=Object.keys(state.regionMap); // these are now regions
   const rows2=countries.map(c=>{
     const hr=getHR(c);
     const cur=state.customEmails[c]||hr.email;
@@ -852,7 +945,7 @@ async function sendViaEmailJS(){
   if(failed===0){
     showPAStatus('success',
       'All emails sent successfully!\n\n'+
-      '• '+sent+' region email(s) sent to rmukherjee@caisoft.com\n'+
+      '• '+sent+' regional email(s) sent (APAC, EMEA, NA, SA) to rmukherjee@caisoft.com\n'+
       '• '+state.issueRows.length+' employee(s) with issues\n'+
       '• Sent at: '+timeStr+'\n\n'+
       'Check your inbox at rmukherjee@caisoft.com'
@@ -960,6 +1053,7 @@ function processText(raw, name){
     state.rows=parsed.rows;
     state.diag=parsed.diag;
     state.delim=parsed.d;
+    state.terminatedCount=parsed.terminatedCount||0;
     state.issueRows=detectIssues(parsed.rows);
     state.regionMap=groupByRegion(state.issueRows);
 
@@ -991,7 +1085,7 @@ function processText(raw, name){
       aiText.textContent='Generating analysis…';
       aiText.style.color='var(--ink3)';
       aiLoad.textContent='analysing…';
-      const sum=Object.entries(state.regionMap).map(([c,d])=>`${c}: ${d.emps.length} emp`).join(', ');
+      const sum=Object.entries(state.regionMap).map(([r,d])=>`${r}: ${d.emps.length} emp across ${[...d.countries].size||'?'} countries`).join(', ');
       fetch('https://api.anthropic.com/v1/messages',{
         method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:600,
